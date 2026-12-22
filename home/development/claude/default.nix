@@ -8,8 +8,10 @@
 # To update: edit these files, run `nix fmt && sudo nixos-rebuild switch`.
 #
 # Plugin/skill management (nix is the source of truth for what is *available*):
-# - `thirdPartyMarketplaces` are registered on activation.
-# - `availablePlugins` are all installed on activation (idempotent), so every
+# - `thirdPartyMarketplaces` are registered by the claude-plugin-sync user
+#   service (NOT on activation — it needs the network, and blocking activation
+#   on it delayed the login screen by ~75s every boot).
+# - `availablePlugins` are all installed by that service (idempotent), so every
 #   skill collection is on disk — a disabled plugin costs ZERO context.
 # - Every available plugin is seeded ON except the few listed in
 #   `disabledByDefault` (heavy or rarely-relevant outliers, enabled on-demand
@@ -229,12 +231,21 @@ let
       pkgs.jq
       pkgs.git
       pkgs.coreutils
+      pkgs.systemd
     ];
     text = ''
-      # Activation runs without login-shell sessionVariables, so pin the
+      # systemd runs this without login-shell sessionVariables, so pin the
       # config dir explicitly — otherwise the claude CLI operates on
       # ~/.claude/ while this script writes ~/.config/claude/ (split-brain).
       export CLAUDE_CONFIG_DIR="$HOME/.config/claude"
+
+      # A user unit cannot order after the system's network-online.target, so
+      # wait for it here: every marketplace refresh fails silently when the
+      # network is not up yet, leaving newly published plugins uninstallable.
+      for _ in $(seq 60); do
+        if systemctl is-active --quiet network-online.target; then break; fi
+        sleep 1
+      done
 
       target="$CLAUDE_CONFIG_DIR/settings.json"
       marker="$CLAUDE_CONFIG_DIR/.nix-plugins-seeded"
@@ -326,27 +337,53 @@ in
     ".config/claude/CLAUDE.md".source = ./user-memory.md;
   };
 
-  # Sync on activation: seed settings.json, register marketplaces, install
-  # available plugins, register MCP servers.
-  home.activation.claudePluginSync = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run ${lib.getExe pluginSyncScript}
-  '';
+  systemd.user = {
+    services = {
+      # Seed settings.json, register marketplaces, install available plugins,
+      # register MCP servers. Deliberately NOT a home.activation entry: it
+      # needs the network, and home-manager-brian.service is ordered before
+      # systemd-user-sessions.service, so running it there held the login
+      # screen back ~75s every boot while its marketplace refresh timed out.
+      #
+      # Timer-activated rather than WantedBy=default.target: this run takes
+      # >2min, and home-manager starts *and waits on* every enabled user
+      # service, so a directly-wanted unit fails activation on sd-switch's
+      # post-reload timeout. A rebuild therefore does not re-sync — run
+      # `systemctl --user start claude-plugin-sync` to pick up list changes now.
+      claude-plugin-sync = {
+        Unit.Description = "Sync nix-declared Claude Code marketplaces and plugins";
+        Service = {
+          Type = "oneshot";
+          ExecStart = lib.getExe pluginSyncScript;
+        };
+      };
 
-  # Clean up ~/.claude.json.backup.* files that Claude Code hardcodes to $HOME.
-  # Upstream bug: https://github.com/anthropics/claude-code/issues/1455
-  systemd.user.services.claude-backup-cleanup = {
-    Unit.Description = "Clean up Claude Code backup file pollution in $HOME";
-    Service = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.findutils}/bin/find %h -maxdepth 1 -name '.claude.json.backup.*' -delete";
+      # Clean up ~/.claude.json.backup.* files Claude Code hardcodes to $HOME.
+      # Upstream bug: https://github.com/anthropics/claude-code/issues/1455
+      claude-backup-cleanup = {
+        Unit.Description = "Clean up Claude Code backup file pollution in $HOME";
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.findutils}/bin/find %h -maxdepth 1 -name '.claude.json.backup.*' -delete";
+        };
+      };
     };
-  };
-  systemd.user.timers.claude-backup-cleanup = {
-    Unit.Description = "Daily cleanup of Claude Code backup files";
-    Timer = {
-      OnCalendar = "daily";
-      Persistent = true;
+
+    timers = {
+      claude-plugin-sync = {
+        Unit.Description = "Run the Claude Code plugin sync after login";
+        Timer.OnStartupSec = "2min";
+        Install.WantedBy = [ "timers.target" ];
+      };
+
+      claude-backup-cleanup = {
+        Unit.Description = "Daily cleanup of Claude Code backup files";
+        Timer = {
+          OnCalendar = "daily";
+          Persistent = true;
+        };
+        Install.WantedBy = [ "timers.target" ];
+      };
     };
-    Install.WantedBy = [ "timers.target" ];
   };
 }
