@@ -19,24 +19,24 @@ short_cwd="${cwd/#$HOME/\~}"
 # Get git branch if in a git repo (skip optional locks for safety)
 git_branch=""
 if git -C "$cwd" rev-parse --git-dir >/dev/null 2>&1; then
-  branch=$(git -C "$cwd" branch --show-current 2>/dev/null || git -C "$cwd" rev-parse --short HEAD 2>/dev/null)
-  if [ -n "$branch" ]; then
-    git_branch=" $(printf '\033[0;36m')($branch)$(printf '\033[0m')"
-  fi
+	branch=$(git -C "$cwd" branch --show-current 2>/dev/null || git -C "$cwd" rev-parse --short HEAD 2>/dev/null)
+	if [ -n "$branch" ]; then
+		git_branch=" $(printf '\033[0;36m')($branch)$(printf '\033[0m')"
+	fi
 fi
 
 # Build context info
 context_info=""
 if [ -n "$remaining" ]; then
-  # Color code based on remaining percentage
-  if [ "$remaining_int" -lt 20 ]; then
-    context_color='\033[0;31m' # Red for low
-  elif [ "$remaining_int" -lt 50 ]; then
-    context_color='\033[0;33m' # Yellow for medium
-  else
-    context_color='\033[0;32m' # Green for plenty
-  fi
-  context_info=" $(printf '%b' "${context_color}")${remaining}%$(printf '\033[0m')"
+	# Color code based on remaining percentage
+	if [ "$remaining_int" -lt 20 ]; then
+		context_color='\033[0;31m' # Red for low
+	elif [ "$remaining_int" -lt 50 ]; then
+		context_color='\033[0;33m' # Yellow for medium
+	else
+		context_color='\033[0;32m' # Green for plenty
+	fi
+	context_info=" $(printf '%b' "${context_color}")${remaining}%$(printf '\033[0m')"
 fi
 
 # Build status line

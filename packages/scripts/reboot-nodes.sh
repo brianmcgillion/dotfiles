@@ -21,12 +21,12 @@
 readonly PROG=reboot-nodes
 
 die() {
-  printf '%s: %s\n' "$PROG" "$*" >&2
-  exit 1
+	printf '%s: %s\n' "$PROG" "$*" >&2
+	exit 1
 }
 
 usage() {
-  cat <<EOF
+	cat <<EOF
 Usage: $PROG [-f|--force] [-y|--yes] [node...]
 
 Reboot deploy-rs target hosts. With no node arguments every node is considered.
@@ -46,42 +46,42 @@ assume_yes=0
 targets=()
 
 while [ $# -gt 0 ]; do
-  case $1 in
-  -f | --force) force=1 ;;
-  -y | --yes) assume_yes=1 ;;
-  -h | --help)
-    usage
-    exit 0
-    ;;
-  --)
-    shift
-    targets+=("$@")
-    break
-    ;;
-  -*) die "unknown option '$1' (try --help)" ;;
-  *) targets+=("$1") ;;
-  esac
-  shift
+	case $1 in
+	-f | --force) force=1 ;;
+	-y | --yes) assume_yes=1 ;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	--)
+		shift
+		targets+=("$@")
+		break
+		;;
+	-*) die "unknown option '$1' (try --help)" ;;
+	*) targets+=("$1") ;;
+	esac
+	shift
 done
 
 read -ra all_nodes <<<"$REBOOT_NODES"
 
 if [ ${#targets[@]} -eq 0 ]; then
-  targets=("${all_nodes[@]}")
+	targets=("${all_nodes[@]}")
 else
-  # Reject a typo now rather than after the confirmation prompt.
-  for want in "${targets[@]}"; do
-    found=0
-    for known in "${all_nodes[@]}"; do
-      if [ "$want" = "$known" ]; then
-        found=1
-        break
-      fi
-    done
-    if [ "$found" -eq 0 ]; then
-      die "unknown node '$want' (have: ${REBOOT_NODES})"
-    fi
-  done
+	# Reject a typo now rather than after the confirmation prompt.
+	for want in "${targets[@]}"; do
+		found=0
+		for known in "${all_nodes[@]}"; do
+			if [ "$want" = "$known" ]; then
+				found=1
+				break
+			fi
+		done
+		if [ "$found" -eq 0 ]; then
+			die "unknown node '$want' (have: ${REBOOT_NODES})"
+		fi
+	done
 fi
 
 # Runs on the target, so it must not expand locally - hence single quotes.
@@ -109,69 +109,69 @@ failures=0
 skipped=0
 
 for node in "${targets[@]}"; do
-  if [ "$force" -eq 1 ]; then
-    printf '%-10s … reboot forced\n' "$node"
-    needed+=("$node")
-    continue
-  fi
+	if [ "$force" -eq 1 ]; then
+		printf '%-10s … reboot forced\n' "$node"
+		needed+=("$node")
+		continue
+	fi
 
-  if ! probe_out=$(node_ssh "$node" "$PROBE" 2>/dev/null); then
-    printf '%-10s … UNREACHABLE\n' "$node"
-    failures=$((failures + 1))
-    continue
-  fi
+	if ! probe_out=$(node_ssh "$node" "$PROBE" 2>/dev/null); then
+		printf '%-10s … UNREACHABLE\n' "$node"
+		failures=$((failures + 1))
+		continue
+	fi
 
-  IFS='|' read -r changed booted activated <<<"$probe_out"
+	IFS='|' read -r changed booted activated <<<"$probe_out"
 
-  if [ -z "$changed" ]; then
-    printf '%-10s … up to date (kernel %s), skipping\n' "$node" "$booted"
-    skipped=$((skipped + 1))
-    continue
-  fi
+	if [ -z "$changed" ]; then
+		printf '%-10s … up to date (kernel %s), skipping\n' "$node" "$booted"
+		skipped=$((skipped + 1))
+		continue
+	fi
 
-  if [ -n "$activated" ] && [ "$booted" != "$activated" ]; then
-    printf '%-10s … kernel %s -> %s, reboot needed\n' "$node" "$booted" "$activated"
-  else
-    printf '%-10s … changed:%s, reboot needed\n' "$node" "$changed"
-  fi
-  needed+=("$node")
+	if [ -n "$activated" ] && [ "$booted" != "$activated" ]; then
+		printf '%-10s … kernel %s -> %s, reboot needed\n' "$node" "$booted" "$activated"
+	else
+		printf '%-10s … changed:%s, reboot needed\n' "$node" "$changed"
+	fi
+	needed+=("$node")
 done
 
 if [ ${#needed[@]} -eq 0 ]; then
-  printf '\nNothing to reboot.\n'
-  if [ "$failures" -ne 0 ]; then
-    exit 1
-  fi
-  exit 0
+	printf '\nNothing to reboot.\n'
+	if [ "$failures" -ne 0 ]; then
+		exit 1
+	fi
+	exit 0
 fi
 
 if [ "$assume_yes" -eq 0 ]; then
-  printf '\nReboot %d node(s): %s [y/N] ' "${#needed[@]}" "${needed[*]}"
-  read -r reply || reply=
-  case $reply in
-  y | Y | yes | YES) ;;
-  *) die "aborted" ;;
-  esac
+	printf '\nReboot %d node(s): %s [y/N] ' "${#needed[@]}" "${needed[*]}"
+	read -r reply || reply=
+	case $reply in
+	y | Y | yes | YES) ;;
+	*) die "aborted" ;;
+	esac
 fi
 
 issued=0
 for node in "${needed[@]}"; do
-  # Deliberately not a bare `systemctl reboot`: that tears the connection down
-  # mid-command so ssh exits 255, which is indistinguishable from an auth or
-  # network failure. Scheduling it lets ssh exit cleanly, so a non-zero status
-  # here honestly means the reboot was never scheduled.
-  if node_ssh "$node" systemd-run --on-active=2s \
-    --timer-property=AccuracySec=100ms systemctl reboot >/dev/null 2>&1; then
-    printf '%-10s … reboot issued\n' "$node"
-    issued=$((issued + 1))
-  else
-    printf '%-10s … FAILED to schedule reboot\n' "$node"
-    failures=$((failures + 1))
-  fi
+	# Deliberately not a bare `systemctl reboot`: that tears the connection down
+	# mid-command so ssh exits 255, which is indistinguishable from an auth or
+	# network failure. Scheduling it lets ssh exit cleanly, so a non-zero status
+	# here honestly means the reboot was never scheduled.
+	if node_ssh "$node" systemd-run --on-active=2s \
+		--timer-property=AccuracySec=100ms systemctl reboot >/dev/null 2>&1; then
+		printf '%-10s … reboot issued\n' "$node"
+		issued=$((issued + 1))
+	else
+		printf '%-10s … FAILED to schedule reboot\n' "$node"
+		failures=$((failures + 1))
+	fi
 done
 
 printf '\n%d issued, %d failed, %d skipped\n' "$issued" "$failures" "$skipped"
 
 if [ "$failures" -ne 0 ]; then
-  exit 1
+	exit 1
 fi

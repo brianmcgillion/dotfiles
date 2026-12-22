@@ -55,10 +55,10 @@ OUTPUT_DIR="nebula-${HOSTNAME}"
 # Temp directory for CA key (cleaned up on exit)
 TMPDIR_CA=""
 cleanup() {
-  if [ -n "$TMPDIR_CA" ] && [ -d "$TMPDIR_CA" ]; then
-    rm -rf "$TMPDIR_CA"
-    log_info "Cleaned up temporary CA credentials"
-  fi
+	if [ -n "$TMPDIR_CA" ] && [ -d "$TMPDIR_CA" ]; then
+		rm -rf "$TMPDIR_CA"
+		log_info "Cleaned up temporary CA credentials"
+	fi
 }
 trap cleanup EXIT
 
@@ -73,16 +73,16 @@ echo ""
 
 # --- Validate tools ---
 for cmd in sops nebula-cert; do
-  if ! command -v "$cmd" &>/dev/null; then
-    log_error "'$cmd' not found. Run 'nix develop' first."
-    exit 1
-  fi
+	if ! command -v "$cmd" &>/dev/null; then
+		log_error "'$cmd' not found. Run 'nix develop' first."
+		exit 1
+	fi
 done
 
 # --- Validate IP format ---
 if ! [[ $NEBULA_IP =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  log_error "Invalid Nebula IP: $NEBULA_IP"
-  exit 1
+	log_error "Invalid Nebula IP: $NEBULA_IP"
+	exit 1
 fi
 
 # --- Step 1: Extract CA credentials from SOPS ---
@@ -102,12 +102,12 @@ log_step "Generating certificate for ${HOSTNAME} (${NEBULA_IP}/16)..."
 mkdir -p "$OUTPUT_DIR"
 
 nebula-cert sign \
-  -ca-crt "$TMPDIR_CA/ca.crt" \
-  -ca-key "$TMPDIR_CA/ca.key" \
-  -name "$HOSTNAME" \
-  -ip "${NEBULA_IP}/16" \
-  -out-crt "$OUTPUT_DIR/${HOSTNAME}.crt" \
-  -out-key "$OUTPUT_DIR/${HOSTNAME}.key"
+	-ca-crt "$TMPDIR_CA/ca.crt" \
+	-ca-key "$TMPDIR_CA/ca.key" \
+	-name "$HOSTNAME" \
+	-ip "${NEBULA_IP}/16" \
+	-out-crt "$OUTPUT_DIR/${HOSTNAME}.crt" \
+	-out-key "$OUTPUT_DIR/${HOSTNAME}.key"
 
 # Copy CA cert (public only) to output
 cp "$TMPDIR_CA/ca.crt" "$OUTPUT_DIR/ca.crt"
