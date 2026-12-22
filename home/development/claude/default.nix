@@ -242,6 +242,9 @@ let
       # ~/.claude/ while this script writes ~/.config/claude/ (split-brain).
       export CLAUDE_CONFIG_DIR="$HOME/.config/claude"
 
+      # Claude probes GitHub over SSH first, which pops a FIDO PIN dialog per marketplace.
+      export CLAUDE_CODE_PLUGIN_PREFER_HTTPS=1
+
       # A user unit cannot order after the system's network-online.target, so
       # wait for it here: every marketplace refresh fails silently when the
       # network is not up yet, leaving newly published plugins uninstallable.
