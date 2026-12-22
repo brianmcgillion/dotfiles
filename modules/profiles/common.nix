@@ -27,6 +27,7 @@
   inputs,
   lib,
   config,
+  pkgs,
   ...
 }:
 {
@@ -128,6 +129,10 @@
         options = lib.mkDefault "--delete-older-than 7d";
       };
     };
+
+    # dix honours --color=auto, and nixos-rebuild runs switch-to-configuration
+    # (hence this diff) under systemd-run, where stdout is never a terminal.
+    srvos.update-diff.command = "${lib.getExe pkgs.dix} --color=always diff";
 
     # `rev` on a clean tree, `dirtyShortRev` when dirty. With --override-input
     # nix supplies neither, so fall back rather than failing to evaluate.

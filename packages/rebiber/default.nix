@@ -23,8 +23,6 @@ python3Packages.buildPythonPackage {
     hash = "sha256-SzVyY9L/tFImJP0GOVMNcvlccyyQvL4UURoqwpT0qL0=";
   };
 
-  strictDeps = true;
-
   build-system = [
     python3Packages.hatchling
   ];

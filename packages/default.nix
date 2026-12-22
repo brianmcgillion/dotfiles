@@ -81,14 +81,6 @@
                 --replace-fail "${oo}/bin" "$out/bin"
             '';
           };
-
-        # onig_sys wants pkg-config and a system oniguruma, which nixpkgs'
-        # neocmakelsp never declared. Fixed upstream in 5246ebb2d, which
-        # nixos-unstable has not picked up yet -- drop this when it does.
-        neocmakelsp = prev.neocmakelsp.overrideAttrs (o: {
-          nativeBuildInputs = o.nativeBuildInputs ++ [ final.pkg-config ];
-          buildInputs = (o.buildInputs or [ ]) ++ [ final.oniguruma ];
-        });
       };
   };
 }
