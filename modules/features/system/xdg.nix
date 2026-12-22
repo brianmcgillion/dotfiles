@@ -59,6 +59,8 @@ in
         XDG_STATE_HOME = "$HOME/.local/state";
         XDG_BIN_HOME = "$HOME/.local/bin";
         CLAUDE_CONFIG_DIR = "$HOME/.config/claude";
+        # Keeps /plugin off SSH, which would prompt for the YubiKey.
+        CLAUDE_CODE_PLUGIN_PREFER_HTTPS = "1";
         PATH = [ "$HOME/.local/bin" ];
       };
       variables = {

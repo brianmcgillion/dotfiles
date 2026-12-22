@@ -11,7 +11,7 @@
 # - `thirdPartyMarketplaces` are registered by the claude-plugin-sync user
 #   service (NOT on activation — it needs the network, and blocking activation
 #   on it delayed the login screen by ~75s every boot).
-# - `availablePlugins` are all installed by that service (idempotent), so every
+# - `availablePlugins` are all installed and updated by that service, so every
 #   skill collection is on disk — a disabled plugin costs ZERO context.
 # - Every available plugin is seeded ON except the few listed in
 #   `disabledByDefault` (heavy or rarely-relevant outliers, enabled on-demand
@@ -42,6 +42,7 @@ let
     "mattpocock/skills" # -> mattpocock
     "sjungling/claude-plugins" # -> sjungling-plugins
     "xenodium/emacs-skills" # -> xenodium-emacs-skills
+    "cursor/plugins" # -> cursor-plugins
   ];
 
   # Plugins are ENABLED by default now — a well-written skill costs only its
@@ -138,6 +139,7 @@ let
       # call time, so no config.org change is needed. Bundles 5 macOS-only Xcode
       # skills that are inert on Linux.
       "emacs-skills@xenodium-emacs-skills"
+      "pstack@cursor-plugins" # backnotprop/pstack has no Claude marketplace manifest
     ]
     ++ trailofbitsPlugins;
 
@@ -286,6 +288,7 @@ let
           if ! claude plugin list 2>/dev/null | grep -q "$plugin"; then
             claude plugin install "$plugin" 2>/dev/null || true
           fi
+          claude plugin update "$plugin" --scope user 2>/dev/null || true
         done
         # Ensure nix-managed MCP servers are registered.
         ${mcpAddCommands}
