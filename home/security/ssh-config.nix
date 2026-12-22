@@ -82,6 +82,8 @@ in
       hetzarm = {
         User = "bmg";
         HostName = "65.21.20.242";
+        IdentityFile = builderKey;
+        IdentitiesOnly = true;
       };
       nubes = {
         HostName = "65.108.111.248";
@@ -94,13 +96,16 @@ in
         User = "bmg";
         HostName = "builder.vedenemo.dev";
         IdentityFile = builderKey;
+        IdentitiesOnly = true;
       };
-      # IdentitiesOnly on the ghaf devices: without it ssh offers every agent
-      # identity and every default ~/.ssh/id_* before falling back to the
-      # IdentityFile named here. The FIDO2 keys are verify-required, so each
-      # such attempt costs a touch and a PIN even though builderKey is the one
-      # that actually authenticates. Deliberately not applied to
-      # vedenemo-builder / bmg-sh-gr, which are outside this problem.
+      # IdentitiesOnly everywhere builderKey authenticates: without it ssh
+      # offers every agent identity and every default ~/.ssh/id_* before
+      # falling back to the IdentityFile named here. The FIDO2 keys are
+      # verify-required, so each such attempt costs a touch and a PIN even
+      # though builderKey is the one that actually authenticates. The two nix
+      # builders were long exempt; they are the hosts nixos-rebuild hits most,
+      # and hetzarm named no IdentityFile at all, so every rebuild walked the
+      # default ~/.ssh/id_ed25519_sk and demanded a touch.
       ghaf-net = {
         User = "ghaf";
         IdentityFile = builderKey;

@@ -57,6 +57,8 @@ let
     # Superseded by the OAuth `context7` server in ../mcp-servers.nix.
     (official "context7")
     "building-secure-contracts@trailofbits" # blockchain — irrelevant here
+    # 11-agent pipeline; also registers a 2nd serena MCP server per session.
+    "zeroize-audit@trailofbits"
     "co-researcher@co-researcher-marketplace" # heavy; enable on-demand for research
   ];
 
@@ -81,18 +83,17 @@ let
     "skill-creator"
   ];
 
-  # All 40 Trail of Bits plugins (available-but-off; zero context while disabled).
+  # 36 Trail of Bits plugins (available-but-off; zero context while disabled).
   trailofbitsPlugins = map tob [
     "agentic-actions-auditor"
-    "ask-questions-if-underspecified"
     "audit-context-building"
     "building-secure-contracts"
     "burpsuite-project-parser"
-    "claude-in-chrome-troubleshooting"
+    "chrome-mcp-troubleshooting"
+    "code-improver"
     "constant-time-analysis"
     "c-review"
     "culture-index"
-    "debug-buttercup"
     "devcontainer-setup"
     "differential-review"
     "dimensional-analysis"
@@ -108,19 +109,16 @@ let
     "mutation-testing"
     "property-based-testing"
     "rust-review"
-    "seatbelt-sandboxer"
     "second-opinion"
     "semgrep-rule-creator"
     "semgrep-rule-variant-creator"
     "sharp-edges"
-    "skill-improver"
     "spec-to-code-compliance"
     "static-analysis"
     "supply-chain-risk-auditor"
     "testing-handbook-skills"
     "trailmark"
     "variant-analysis"
-    "workflow-skill-design"
     "yara-authoring"
     "zeroize-audit"
   ];
@@ -171,16 +169,21 @@ let
     import ../mcp-servers.nix { inherit (config.home) homeDirectory; }
   );
 
+  # Registration test for one server. Reads the on-disk registry rather than
+  # asking `claude mcp list`: that boots every MCP server to report status,
+  # costing ~7s and one stray serena process per call — ~70s a sync across
+  # these servers, to re-learn what .claude.json already states.
+  mcpMissing =
+    name:
+    ''! jq -e --arg n ${lib.escapeShellArg name} '(.mcpServers // {}) | has($n)' "$CLAUDE_CONFIG_DIR/.claude.json" >/dev/null 2>&1'';
+
   # Build `claude mcp add` commands from the mcpServers attrset.
   mcpAddCommands = lib.concatStringsSep "\n" (
     lib.mapAttrsToList (
       name: cfg:
-      # `claude mcp list` prints one "name: command ..." line per server;
-      # anchor on that so one server name being a substring of another's
-      # output can never skip a registration.
       if cfg ? transport && cfg.transport == "http" then
         ''
-          if ! claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+          if ${mcpMissing name}; then
             claude mcp add --scope user --transport http ${lib.escapeShellArg name} ${lib.escapeShellArg cfg.url} 2>/dev/null || true
           fi
         ''
@@ -189,7 +192,7 @@ let
           args = lib.concatStringsSep " " (map lib.escapeShellArg cfg.args);
         in
         ''
-          if ! claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+          if ${mcpMissing name}; then
             claude mcp add --scope user ${lib.escapeShellArg name} -- ${lib.escapeShellArg cfg.command} ${args} 2>/dev/null || true
           fi
         ''
