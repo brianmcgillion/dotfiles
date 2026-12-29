@@ -38,6 +38,7 @@ _: {
     feature-virtualbox = ./features/development/virtualbox.nix;
 
     # Networking features
+    feature-ibil = ./features/networking/ibil.nix;
     feature-nebula = ./features/networking/nebula.nix;
     feature-wireguard = ./features/networking/wireguard.nix;
 

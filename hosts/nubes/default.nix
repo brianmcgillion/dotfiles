@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # SPDX-FileCopyrightText: 2022-2025 Brian McGillion
 {
+  config,
   lib,
   self,
   inputs,
@@ -9,6 +10,7 @@
 {
   imports = [
     self.nixosModules.profile-server
+    self.nixosModules.feature-ibil
     inputs.srvos.nixosModules.hardware-hetzner-online-amd
     ./disk-config.nix
   ];
@@ -27,6 +29,14 @@
   features.networking.nebula = {
     enable = true;
     useSopsSecrets = true;
+  };
+
+  # Route planner and satellite maps for the off-road club
+  sops.secrets.ibil-htpasswd.owner = config.services.nginx.user;
+  features.networking.ibil = {
+    enable = true;
+    domain = "planner.ibil.sh";
+    passwordFile = config.sops.secrets.ibil-htpasswd.path;
   };
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
